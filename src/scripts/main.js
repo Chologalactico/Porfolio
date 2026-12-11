@@ -1038,51 +1038,103 @@ async function init() {
     }
   }
 
-  // ── TheInk viz ──────────────────────────────────────────────────────
+  // ── TheInk viz — Tattoo needle drawing flowing line art ─────────────
   const vizTheInk = setupVizCanvas("viz-theink");
   if (vizTheInk) {
     let inkTime = 0;
-    const inkDrops = Array.from({ length: 30 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 2 + Math.random() * 4,
+    let needleProgress = 0;
+    const inkColor = [220, 180, 100];
+
+    const petalCount = 8;
+    const layerCount = 3;
+    const totalSegments = 360;
+
+    function mandalaPt(angle, layer) {
+      const cx = 0.5, cy = 0.5;
+      const baseR = 0.12 + layer * 0.1;
+      const wobble = 0.03 * Math.sin(angle * petalCount) + 0.015 * Math.sin(angle * petalCount * 2);
+      const r = baseR + wobble;
+      return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
+    }
+
+    const trailPts = [];
+    for (let l = 0; l < layerCount; l++) {
+      for (let i = 0; i <= totalSegments; i++) {
+        const a = (i / totalSegments) * Math.PI * 2;
+        trailPts.push(mandalaPt(a, l));
+      }
+    }
+    const totalPts = trailPts.length;
+
+    const sparkles = Array.from({ length: 12 }, () => ({
       phase: Math.random() * Math.PI * 2,
-      speed: 0.005 + Math.random() * 0.008,
-      drift: (Math.random() - 0.5) * 0.002
+      orbit: 0.05 + Math.random() * 0.35,
+      speed: 0.3 + Math.random() * 0.5,
+      size: 1 + Math.random() * 1.5
     }));
 
     function renderTheInk() {
       const { ctx, w, h } = vizTheInk;
       ctx.clearRect(0, 0, w, h);
-      inkTime += 0.02;
+      inkTime += 0.015;
+      needleProgress = Math.min(needleProgress + 0.003, 1);
+      const drawnCount = Math.floor(needleProgress * totalPts);
 
-      ctx.strokeStyle = "rgba(220, 180, 100, 0.08)";
-      ctx.lineWidth = 1;
-      for (let i = 1; i <= 5; i++) {
-        const r = i * Math.min(w, h) * 0.09;
+      ctx.strokeStyle = `rgba(${inkColor.join(",")}, 0.04)`;
+      ctx.lineWidth = 0.5;
+      for (let l = 0; l < layerCount; l++) {
+        const start = l * (totalSegments + 1);
         ctx.beginPath();
-        ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+        for (let i = 0; i <= totalSegments; i++) {
+          const p = trailPts[start + i];
+          const px = p.x * w, py = p.y * h;
+          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.closePath();
         ctx.stroke();
       }
 
-      inkDrops.forEach((drop) => {
-        drop.x += drop.drift;
-        drop.y += Math.sin(inkTime + drop.phase) * 0.001;
-        if (drop.x < 0 || drop.x > 1) drop.drift *= -1;
-        if (drop.y < 0) drop.y = 1;
-        if (drop.y > 1) drop.y = 0;
-        const px = drop.x * w;
-        const py = drop.y * h;
-        const pulse = 0.3 + Math.sin(inkTime * 1.5 + drop.phase) * 0.5;
-        const spread = drop.r * (1 + Math.sin(inkTime + drop.phase) * 0.3);
-        const glow = ctx.createRadialGradient(px, py, 0, px, py, spread * 3);
-        glow.addColorStop(0, `rgba(220, 180, 100, ${pulse})`);
-        glow.addColorStop(1, "rgba(220, 180, 100, 0)");
+      for (let l = 0; l < layerCount; l++) {
+        const start = l * (totalSegments + 1);
+        const end = Math.min(start + (totalSegments + 1), drawnCount);
+        if (end <= start) continue;
+        ctx.beginPath();
+        for (let i = start; i < end; i++) {
+          const p = trailPts[i];
+          const px = p.x * w, py = p.y * h;
+          i === start ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        const fade = 0.5 + 0.3 * Math.sin(inkTime * 2 + l);
+        ctx.strokeStyle = `rgba(${inkColor.join(",")}, ${fade})`;
+        ctx.lineWidth = 1.5 - l * 0.3;
+        ctx.stroke();
+      }
+
+      if (drawnCount > 0 && drawnCount < totalPts) {
+        const tip = trailPts[drawnCount - 1];
+        const tx = tip.x * w, ty = tip.y * h;
+        const glow = ctx.createRadialGradient(tx, ty, 0, tx, ty, 14);
+        glow.addColorStop(0, `rgba(${inkColor.join(",")}, 0.9)`);
+        glow.addColorStop(0.4, `rgba(${inkColor.join(",")}, 0.25)`);
+        glow.addColorStop(1, `rgba(${inkColor.join(",")}, 0)`);
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(px, py, spread * 3, 0, Math.PI * 2);
+        ctx.arc(tx, ty, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      sparkles.forEach((s) => {
+        const a = inkTime * s.speed + s.phase;
+        const sx = (0.5 + Math.cos(a) * s.orbit) * w;
+        const sy = (0.5 + Math.sin(a) * s.orbit) * h;
+        const alpha = 0.2 + 0.4 * Math.sin(inkTime * 3 + s.phase);
+        ctx.fillStyle = `rgba(${inkColor.join(",")}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
         ctx.fill();
       });
+
+      if (needleProgress >= 1) needleProgress = 0;
     }
 
     ScrollTrigger.create({
