@@ -13,6 +13,13 @@
     "astro": "^5.17.1",
     "gsap": "^3.12.5",
     "lenis": "^1.1.22",
+    "lightningcss-darwin-arm64": "^1.33.0",
     "tailwindcss": "^4.1.18"
+  },
+  "allowScripts": {
+    "esbuild@0.27.3": true,
+    "esbuild@0.25.12": true,
+    "fsevents@2.3.3": true,
+    "sharp@0.34.5": true
   }
 }
